@@ -14,17 +14,17 @@ defaultTargets = ["NoFFITest"]
 [[require]]
 name = "LPCore"
 git = "https://github.com/leanprover/lp-core"
-rev = "8b6d241bc84e54357aa6628f1b18ff795d53de7e"
+rev = "e4fee1520c35548854cff01f7a803dc6e72ab42a"
 
 [[require]]
 name = "LPVerify"
 git = "https://github.com/leanprover/lp-verify"
-rev = "1131b0a11c683d4833cd735c83157a32952ad3aa"
+rev = "56a1a4ad85f388a83b8f0ed2aed3cc7528117de3"
 
 [[require]]
 name = "LPTactic"
 git = "https://github.com/leanprover/lp-tactic"
-rev = "86634295a1fa2b45110a680215e208b16f40cd33"
+rev = "c268ec61132ef38a2beb51656d65c4c7fb8475e2"
 
 [[lean_lib]]
 name = "NoFFITest"

@@ -1,6 +1,6 @@
 # LP
 
-[![Lean](https://img.shields.io/badge/Lean-4.31.0--rc1-blue.svg)](./lean-toolchain)
+[![Lean](https://img.shields.io/badge/Lean-4.38.0--rc2-blue.svg)](./lean-toolchain)
 [![License](https://img.shields.io/github/license/leanprover/lp.svg)](./LICENSE)
 
 Linear programming in Lean 4: the `lp` and `maximize` tactics for discharging
@@ -238,6 +238,15 @@ On the same `ℚ` goals `lp` runs about 2x faster than `linarith`, and the
 native computable carriers (`Int`, `Dyadic`, `Nat`) beat the `Rat`
 baseline.
 
+## Lean toolchain
+
+LP tracks every Lean release, release candidates included. The LP packages
+(`lp-core`, `lp-verify`, `soplex-ffi`, `lp-tactic`, the three backends and
+`lp` itself) move together. Each is bumped bottom-up and re-pinned to its
+dependencies' merge commits, by Kim Morrison's toolchain-bump agent. The
+`toolchain-watch` workflow opens an issue whenever `lean-toolchain` falls
+behind the latest Lean release, and tags `vX.Y.Z[-rcN]` when it moves.
+
 ## Build
 
 Pinned SoPlex tag: **`v8.0.2`** (transitive via `SoplexFFI`). Pinned
@@ -249,7 +258,7 @@ System dependencies:
 |----------|----------|
 | Linux    | `build-essential cmake libgmp-dev libgmpxx4ldbl libboost-dev` |
 | macOS    | `brew install gmp boost cmake` (plus Xcode Command Line Tools) |
-| Windows  | MSYS2 `mingw-w64-x86_64-{gcc,cmake,ninja,make,gmp,boost}` |
+| Windows  | MSYS2 `mingw-w64-x86_64-{gcc,cmake,ninja,make,gmp}`, plus `mingw-w64-ucrt-x86_64-boost` (headers only; MSYS2 no longer packages Boost for MINGW64, see the Windows job in `.github/workflows/ci.yml`) |
 
 On Windows, build from the **MSYS2 MINGW64** shell, not Git Bash. The
 SoPlex build reads `MINGW_PREFIX` to find its static libraries; Git Bash
