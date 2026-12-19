@@ -281,10 +281,26 @@ jobs:
             mingw-w64-x86_64-ninja
             mingw-w64-x86_64-make
             mingw-w64-x86_64-gmp
-            mingw-w64-x86_64-boost
+            mingw-w64-ucrt-x86_64-boost
             git
             curl
             unzip
+
+      - name: Use the UCRT64 Boost headers
+        # MSYS2 no longer packages Boost for MINGW64 (only UCRT64/CLANG64).
+        # SoPlex uses Boost header-only, so build against the UCRT64 headers with
+        # the MINGW64 toolchain: CMake finds BoostConfig through CMAKE_PREFIX_PATH
+        # (SoPlex's cmake_minimum_required(3.11) leaves CMP0074 at OLD, so
+        # BOOST_ROOT is ignored), and the bridge compile finds the headers through
+        # CPLUS_INCLUDE_PATH (a copy holding only `boost/`, so no other UCRT64
+        # header can shadow MINGW64's).
+        run: |
+          set -e
+          inc="$(cygpath -u "$RUNNER_TEMP")/boost-include"
+          mkdir -p "$inc"
+          cp -r /ucrt64/include/boost "$inc/"
+          echo "CMAKE_PREFIX_PATH=$(cygpath -m /ucrt64)" >> "$GITHUB_ENV"
+          echo "CPLUS_INCLUDE_PATH=$(cygpath -m "$inc")" >> "$GITHUB_ENV"
 
       - name: Install elan and Lean toolchain
         run: |

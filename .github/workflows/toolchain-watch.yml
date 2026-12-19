@@ -1,0 +1,107 @@
+name: Lean toolchain watch
+
+# Replaces the old `update.yml` (leanprover-community/lean-update). That action
+# only moves `lean-toolchain` for projects with no dependencies; for LP it runs
+# `lake update`, which can never move anything here because every LP package is
+# pinned to an exact commit, and none of the upstream packages publishes bumps.
+# So it reported "No update available" every day while LP fell behind.
+#
+# This workflow does not try to bump anything: the LP packages are bumped
+# together, bottom-up (lp-core -> lp-verify / soplex-ffi -> lp-tactic ->
+# backends -> lp), by Kim's toolchain-bump agent. Instead it makes the lag
+# visible: once a day it compares `lean-toolchain` with the newest Lean release
+# (release candidates included) and keeps a single tracking issue open while LP
+# is behind, closing it once LP catches up. On every push to `main` that moves
+# `lean-toolchain` it also creates the matching `vX.Y.Z[-rcN]` tag and release,
+# as the old workflow intended.
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [lean-toolchain]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: toolchain-watch
+  cancel-in-progress: false
+
+jobs:
+  lag:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TITLE: "Lean toolchain is behind the latest release"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compare lean-toolchain with the latest Lean release
+        run: |
+          set -euo pipefail
+          ours="$(cut -d: -f2 lean-toolchain | tr -d '[:space:]')"
+          # Highest released version, release candidates included (by version, not
+          # date: a stable patch can be published after the next minor's RC).
+          latest="$(gh api 'repos/leanprover/lean4/releases?per_page=30' --jq '
+            [.[] | select(.draft | not) | .tag_name
+                 | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+(-rc[0-9]+)?$"))]
+            | max_by(capture("^v(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)(-rc(?<r>[0-9]+))?$")
+                     | [(.a|tonumber), (.b|tonumber), (.c|tonumber), ((.r // "999")|tonumber)])')"
+          existing="$(gh issue list --state open --search "in:title \"$TITLE\"" \
+            --json number,title --jq "map(select(.title == env.TITLE)) | .[0].number // empty")"
+          echo "lean-toolchain: $ours; latest Lean release: $latest"
+          if [ "$ours" = "$latest" ]; then
+            if [ -n "$existing" ]; then
+              gh issue close "$existing" --comment "LP is now on \`$ours\`, the latest Lean release."
+            fi
+            exit 0
+          fi
+          drift="$(python3 scripts/check-pins.py --drift)"
+          body="$(printf '%s\n' \
+            "LP's \`lean-toolchain\` is \`$ours\`, but the latest Lean release is \`$latest\`." \
+            "" \
+            "Bump the LP packages bottom-up (lp-core, then lp-verify and soplex-ffi, then lp-tactic, then the backends, then lp), re-pinning each to its dependencies' merge commits." \
+            "" \
+            "This issue is kept up to date by \`.github/workflows/toolchain-watch.yml\` and closes itself once LP catches up." \
+            "" \
+            "$drift")"
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi
+          echo "::warning::lean-toolchain $ours is behind the latest Lean release $latest"
+
+  tag:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tag and release the new toolchain
+        run: |
+          set -euo pipefail
+          tag="$(cut -d: -f2 lean-toolchain | tr -d '[:space:]')"
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+            echo "Tag ${tag} already exists."
+          else
+            git tag "${tag}"
+            git push origin "${tag}"
+          fi
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            echo "Release ${tag} already exists."
+          else
+            prerelease=""
+            case "${tag}" in *-rc*) prerelease="--prerelease";; esac
+            gh release create "${tag}" --title "${tag}" --verify-tag \
+              --notes "LP on Lean ${tag}." ${prerelease}
+          fi
