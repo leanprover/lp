@@ -13,7 +13,7 @@ require LPVerify from git "https://github.com/leanprover/lp-verify" @ "56a1a4ad8
 
 require LPTactic from git "https://github.com/leanprover/lp-tactic" @ "c268ec61132ef38a2beb51656d65c4c7fb8475e2"
 
-require LPBackendSoplexFFI from git "https://github.com/leanprover/lp-backend-soplex-ffi" @ "cdfca676ab78afcc0e0cf3b9dc015ec87289b59e"
+require LPBackendSoplexFFI from git "https://github.com/leanprover/lp-backend-soplex-ffi" @ "46c7d1e42d62d872471526d691a8626084e43e03"
 
 require SoplexFFI from git "https://github.com/leanprover/soplex-ffi" @ "9b0af3cad8648ff91896b4df7e94ddfd918f1792"
 
